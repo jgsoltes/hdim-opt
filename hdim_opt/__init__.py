@@ -29,27 +29,26 @@ Functions:
 	- test_functions: Contains test functions for local optimization testing.
 
 Example Usage:
-
 	### Import
 	>>> import hdim_opt as h
 
 	### Parameter Space
 	>>> n_samples = 2**10
-	>>> n_dimensions = 10
-	>>> bounds = [(-100,100)] * n_dimensions # Parameter bounds
+	>>> n_dimensions = 100
+	>>> bounds = [(-1,1)] * n_dimensions # Parameter bounds
 	>>> obj_func = h.test_functions.rastrigin # Test function
 
 	### Sampling
-	>>> uniform_samples = h.uniform(n_samples, bounds, method='sobol') # Uniform sampling
+	>>> uniform_samples = h.uniform(n_samples, bounds) # Uniform sampling
 	>>> ellipsoid_samples = h.hyperellipsoid(n_samples, bounds, verbose=True) # Hyperellipsoid sampling
 	>>> iso_samples, iso_params = h.isotropize(ellipsoid_samples) # Isotropize data (ZCA)
 	>>> bipolar_log_samples = h.encode_bipolar(iso_samples, [b[0] for b in bounds]) # Bipolar-logarithm transform
 
 	### Optimization
-	>>> solution, fitness = h.quasar(obj_func, bounds, init=ellipsoid_samples) # Evolutionary optimization
+	>>> solution, fitness = h.quasar(obj_func, bounds, init='hyperellipsoid') # Evolutionary optimization
 	>>> local_sol, local_fit = h.minimize(obj_func, bounds, init=solution) # Gradient-based optimization
-	>>> all_expr, best_expr = h.symbolic(obj_func, bounds) # Symbolic regression
-	>>> opt_features, opt_model = h.stepAIC(iso_samples, solution) # R's stepAIC for linear/logistic regression
+	>>> all_expr, best_expr = h.symbolic(obj_func, bounds[:2]) # Symbolic regression
+	>>> opt_features, opt_model = h.stepAIC(iso_samples, [obj_func(x) for x in iso_samples]) # feature selection & regression
 
 	### Risk
 	>>> vol_data, vol_stats = h.volatility(obj_func, bounds, solution, noise=0.01) # Local instability of a solution
@@ -58,12 +57,12 @@ Example Usage:
 	### Analysis
 	>>> Si, S2 = h.sensitivity(obj_func, bounds) # Sensitivity analysis
 	>>> slice_data, slice_stats = h.hyperslice(obj_func, bounds, slice_dims=(0,1), n_samples=2**7) # Estimate solution space
-	>>> signal_results = h.waveform(uniform_samples[:,0], slice_data.iloc[:,1]) # Analyze 2D waveform
+	>>> signal_data = h.waveform(slice_data['x0'], slice_data['objective']) # Analyze 2D waveform
 	>>> h.analyze(slice_data) # Analyze any numerical dataset
 """
 
 # package version
-__version__ = "1.7.1"
+__version__ = "2.0.0"
 
 # import core components
 from .quasar_optimization import optimize as quasar
@@ -107,7 +106,7 @@ except ImportError as e:
 # define full list
 __all__ = [
     'quasar', 'hyperellipsoid', 'sensitivity', 'analyze',
-    'lorentzian', 'uniform', 'waveform', 'hyperslice', 'symbolic', 'stepAIC',
+    'lorentzian', 'uniform', 'minimize', 'waveform', 'hyperslice', 'symbolic', 'stepAIC',
     'isotropize', 'deisotropize', 'encode_bipolar', 'decode_bipolar',
     'volatility', 'risk_analysis',
     'test_functions', 'quasar_helpers', 'waveform_analysis'

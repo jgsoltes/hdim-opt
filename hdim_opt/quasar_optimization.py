@@ -500,10 +500,11 @@ def optimize(func, bounds, args=(),
         popsize = init.shape[0]
 
     # default popsize to highest power of 2 from 10*n_dimensions
-    if popsize == None:
+    if popsize is None:
         min_popsize = 2**7
-        default_popsize = int(2**np.ceil(np.log2(10*n_dimensions)))
-        popsize = max(min_popsize, default_popsize)
+        max_popsize = 2**10
+        default_popsize = int(2**np.ceil(np.log2(10 * n_dimensions)))
+        popsize = min(max_popsize, max(min_popsize, default_popsize))
         
     # ensure integers
     popsize, maxiter = int(popsize), int(maxiter)
@@ -512,7 +513,7 @@ def optimize(func, bounds, args=(),
     if n_dimensions == 1:
         reinitialization = None
     
-        
+    
     ################################# INPUT ERRORS #################################
     
     # entangle rate error

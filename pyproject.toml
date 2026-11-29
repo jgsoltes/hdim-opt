@@ -6,8 +6,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hdim_opt"
-version = "1.7.1" # match version in __init__.py
-description = "Numerical optimization, sampling, and analysis toolkit for high-dimensional problems."
+version = "2.0.0" # match version in __init__.py
+description = "Numerical optimization, sampling, and analysis toolkit for high-dimensional functions and data."
 readme = {file = "README.md", content-type = "text/markdown"}
 
 authors = [
@@ -17,34 +17,20 @@ authors = [
 license = { text = "MIT" }
 requires-python = ">=3.8"
 keywords = [
-    # core
     "high-dimensional",
     "optimization",
-    "sampling",
-    
-    # specific features
+    "black-box-optimization",
     "evolutionary-algorithm",
     "quasi-monte-carlo",
     "sensitivity-analysis",
-    "landscape-estimation",
     "symbolic-regression",
-    "risk-analysis",
     "stepAIC",
-    "waveform-analysis",
-
-    # original methods
-    "QUASAR-optimization",
-    "hyperellipsoid-sampling"
+    "quasar"
 ]
 
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Intended Audience :: Science/Research",
@@ -58,22 +44,18 @@ classifiers = [
     "Topic :: Office/Business :: Financial",
     "Topic :: Software Development :: Libraries :: Python Modules"
 ]
-dependencies = ["numpy", "scipy"]
-
-[project.optional-dependencies]
-hds = [
-    # required by HDS `pip install hdim_opt[hds]`
-    "scikit-learn"
-]
-
-sensitivity = [
-    # required by sensitivity `pip install hdim_opt[sensitivity]`
+dependencies = ["numpy", "scipy",
+    "scikit-learn",
     "pandas",
+    "matplotlib",
+    "seaborn",
     "SALib",
     "gplearn",
-    "numba",
-    "statsmodels"
-]
+    "statsmodels"]
+
+[project.optional-dependencies]
+kde = ["numba"]
+all = ["hdim_opt[kde]"]
 
 
 [project.urls]
@@ -82,6 +64,8 @@ Repository = "https://github.com/jgsoltes/hdim-opt"
 Issues = "https://github.com/jgsoltes/hdim-opt/issues"
 Changelog = "https://github.com/jgsoltes/hdim-opt/releases"
 Documentation = "https://github.com/jgsoltes/hdim-opt/blob/main/README.md"
+"QUASAR Paper" = "https://arxiv.org/abs/2511.13843"
+"HDS Paper" = "https://arxiv.org/abs/2511.07836"
 
 [tool.setuptools.packages.find]
 where = ["."]

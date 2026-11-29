@@ -30,16 +30,20 @@ def sensitivity(func, bounds, n_samples=2**7,
     '''
 
     ### imports
-    from SALib.sample import sobol as sobol_sample
-    from SALib.sample import latin
-    from SALib.analyze import sobol as sobol_analyze
-    import pandas as pd
+    try:
+        from SALib.sample import sobol as sobol_sample
+        from SALib.sample import latin
+        from SALib.analyze import sobol as sobol_analyze
+        import pandas as pd
+    except ImportError as e:
+        raise ImportError(f'sensitivity() requires optional dependencies ({e.name}).' 
+            ' Install them via: pip install "hdim_opt[analysis]"')
     
     ### extract inputs
     start_time = time.time()
     bounds = np.array(bounds)
     n_params = bounds.shape[0]
-    if param_names == None:
+    if param_names is None:
         param_names = range(0,n_params)
     elif len(param_names) != len(bounds):
         raise ValueError('Length of param_names does not match length of bounds.')
@@ -53,7 +57,6 @@ def sensitivity(func, bounds, n_samples=2**7,
         return func(x_samples, *args, **kwargs)
 
     ### pre-screening for high-dimensional problems (via latin hypercube)
-    active_indices = np.arange(n_params)
     if n_params > max_dimensions:
         if verbose:
             print(f'LHS pre-screening: {max_dimensions} most influential dimensions.')
@@ -119,11 +122,12 @@ def sensitivity(func, bounds, n_samples=2**7,
             raise ValueError('Non-vectorized objective function.')
 
     # loop-based evaluation
-    except ValueError as e:
+    except Exception as e:
         values = np.array([wrapped_func(sample) for sample in param_values])
 
     # run sensitivity analysis
-    print('Analyzing sensitivities.')
+    if verbose:
+        print('Analyzing sensitivities.')
     Si = sobol_analyze.analyze(problem, values, calc_second_order=calc_second_order, print_to_console=False)
 
     # create Si output dataframe
@@ -336,11 +340,8 @@ def hyperslice(func, bounds, slice_dims=(), n_samples=2**10, tol=1e-6,
     '''
 
     import pandas as pd
-    import matplotlib.pyplot as plt
     from scipy.stats import qmc
     from scipy.optimize import minimize
-    import matplotlib.tri as tri
-    from sklearn.decomposition import PCA
 
     ### extract parameters
     n_samples = int(n_samples)
@@ -430,6 +431,8 @@ def hyperslice(func, bounds, slice_dims=(), n_samples=2**10, tol=1e-6,
         print(f'   - Stdev: {np.std(Z):.3g}\n')
     
         ### plot
+        import matplotlib.pyplot as plt
+        import matplotlib.tri as tri
         plt.figure(figsize=(8, 6))
         
         if len(slice_dims) == 1:
@@ -455,6 +458,7 @@ def hyperslice(func, bounds, slice_dims=(), n_samples=2**10, tol=1e-6,
             
         else:
             ### PCA for 3D+
+            from sklearn.decomposition import PCA
             data_to_project = optimized_coords
             
             pca = PCA(n_components=2)
@@ -687,8 +691,12 @@ try:
                 plt.show()
             
         return log_intensity
-except Exception:
-    lorentzian = None
+except Exception as e:
+    _numba_err = str(e)
+    def lorentzian(*args, **kwargs):
+        raise ImportError(
+            f"lorentzian() function is unavailable because numba failed to load: ({_numba_err})."
+        )
 
 
 ### analyze dataset
@@ -891,10 +899,14 @@ def analyze(data, transform=False, save=False):
         ### print metrics
         if n_dim > 2:
             print('Principal Axes:')
-            print(loadings.rename_axis('Dimension')[:-1].round(3).to_markdown())
             pca_variance = loadings[-1:].copy()
             pca_variance.rename(columns={'Magnitude':'Total'},inplace=True)
-            print(pca_variance.round(3).to_markdown())
+            try: ## to_markdown() requires 'tabular'
+                print(loadings.rename_axis('Dimension')[:-1].round(3).to_markdown())
+                print(pca_variance.round(3).to_markdown())
+            except ImportError:
+                print(loadings.rename_axis('Dimension')[:-1].round(3).to_string())
+                print(pca_variance.round(3).to_string())
             print()
         
         # 2d metrics
@@ -1197,8 +1209,8 @@ def analyze(data, transform=False, save=False):
 
 ### symbolic regression
 def symbolic(X_or_func, y_or_bounds, 
-                        feature_names=None, generations=10, population_size=2**10, tournament_size=2**2,
-                        parsimony=0.005, init_depth=(2, 3), const_range=(-1, 1), function_set=None,
+                        feature_names=None, generations=20, population_size=2**10, tournament_size=20,
+                        parsimony=0.001, init_depth=(2, 3), const_range=(-1, 1), function_set=None,
                         n_jobs=1, seed=None, verbose=True):
     '''
     - Performs symbolic regression (via gplearn) on the input data or function.
@@ -1215,7 +1227,7 @@ def symbolic(X_or_func, y_or_bounds,
         - init_depth: Initial expression depth (number of terms).
         - const_range: Range to explore for constant values.
         - function_set: List of strings defining gplearn functions to test; i.e., ['add','sub','div']
-            - Default: ('add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'inv', 'sin')
+            - Default: ('add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'inv', 'sin', 'cos')
         - n_jobs: Number of cores to utilize.
         - seed = Random seed for reproducibility.
         - verbose: Display progress and outputs.
@@ -1226,10 +1238,8 @@ def symbolic(X_or_func, y_or_bounds,
     '''
 
     import pandas as pd
-    import matplotlib.pyplot as plt
     from scipy.stats import qmc
     from gplearn.genetic import SymbolicRegressor
-    from gplearn.functions import make_function
     from sklearn.metrics import r2_score, mean_absolute_error
     from sklearn.linear_model import LinearRegression
 
@@ -1286,7 +1296,7 @@ def symbolic(X_or_func, y_or_bounds,
 
     # define function set to test
     if function_set is None:
-        function_set = ('add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'inv', 'sin')
+        function_set = ('add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'inv', 'sin', 'cos')
     
     ### genetic programming architecture
     est_gp = SymbolicRegressor(
@@ -1350,12 +1360,12 @@ def symbolic(X_or_func, y_or_bounds,
     # compile final results
     results_df = pd.DataFrame(refined_stats)
     if not results_df.empty:
-        results_df = results_df.sort_values(by=['R2', 'MAE'], ascending=[False, True]).reset_index(drop=True)
+        results_df = results_df.sort_values(by=['R2', 'MAE'], ascending=[False, True]).drop_duplicates(subset='Formula').reset_index(drop=True)
     best_eq = results_df['program_obj'].iloc[0] if not results_df.empty else None
 
     ### display results
     if verbose and not results_df.empty:
-        print('\nTop 10 Equations (by R^2):')
+        print('\nTop 5 Equations (by R^2):')
         pd.options.display.max_colwidth = 120
         print(results_df[['R2', 'MAE', 'Length', 'Refined_Formula']].head(5))
         print(f"\nBest Equation:\n{results_df['Refined_Formula'].iloc[0]}")
@@ -1363,6 +1373,7 @@ def symbolic(X_or_func, y_or_bounds,
         print(f"- MAE: {results_df['MAE'].iloc[0]:.4g}")
 
         ### plot top result
+        import matplotlib.pyplot as plt
         row = results_df.iloc[0]
         plt.figure(figsize=(6, 4))
         plt.scatter(y, row['y_pred'], alpha=0.3, s=2)
@@ -1386,7 +1397,7 @@ def stepAIC(X, y, model_type='linear', direction='both', verbose=True):
     
     Inputs:
         - X: Features.
-        - y: Target variable (must be binary 0/1 for 'logistic').
+        - y: Target variable (continuous for 'linear', binary 0/1 for 'logistic').
         - model_type: 'linear' (OLS) or 'logistic' regression.
         - direction: 'forward', 'backward', or 'both' (default).
         - verbose: Boolean to display progress and outputs.
@@ -1419,6 +1430,9 @@ def stepAIC(X, y, model_type='linear', direction='both', verbose=True):
             if X.ndim == 1:
                 X = X.reshape(-1, 1)
             X = pd.DataFrame(X, columns=[f'feature_{i}' for i in range(X.shape[1])])
+
+    if len(X) != len(y):
+        raise ValueError(f'X has {len(X)} rows, but y has length {len(y)}.')
 
     # initialize optimal feature names
     initial_features = list(X.columns) if direction == 'backward' else []
@@ -1543,6 +1557,14 @@ def volatility(func, bounds, solution, noise=0.01, n_samples=2**10,
     else:
         abs_noise = np.array(noise)
     
+    # ensure solution is within global bounds before building the local cloud
+    if verbose:
+        out_of_bounds = (solution < lower_bounds) | (solution > upper_bounds)
+        if np.any(out_of_bounds):
+            n_oob = int(np.sum(out_of_bounds))
+            print(f"{n_oob} dimension(s) of 'solution' lie outside 'bounds' and were clipped.")
+    solution = np.clip(solution, lower_bounds, upper_bounds)
+
     # localized bounds clipped to global bounds
     cloud_lower = np.maximum(solution - abs_noise, lower_bounds)
     cloud_upper = np.minimum(solution + abs_noise, upper_bounds)
@@ -1550,7 +1572,7 @@ def volatility(func, bounds, solution, noise=0.01, n_samples=2**10,
     # generate sobol sequence cloud
     sampler = stats.qmc.Sobol(d=n_dims, scramble=True, seed=seed)
     master_samples = sampler.random(n=n_samples)
-    cloud_samples = stats.qmc.scale(master_samples, cloud_lower, cloud_upper)
+    cloud_samples = cloud_lower + master_samples * (cloud_upper - cloud_lower) ## manual scaling (vs qmc.scale) for precision
     
     # evaluate objective function over the volatility cloud sequence
     Z_cloud = np.zeros(n_samples)
@@ -1579,7 +1601,8 @@ def volatility(func, bounds, solution, noise=0.01, n_samples=2**10,
     ### display results
     if verbose:
         # print stats
-        print(f'Objective Volatility ({noise:.1%} noise perturbation):')
+        noise_str = f'{noise:.1%}' if np.isscalar(noise) else 'custom'
+        print(f'Objective Volatility ({noise_str} noise perturbation):')
         print(f' - Initial Solution: {baseline_z:.4g}')
         print(f' - Local Mean: {mean_shift:.4g}')
         print(f' - Local Stdev: {vol_std:.4g}')
@@ -1587,18 +1610,21 @@ def volatility(func, bounds, solution, noise=0.01, n_samples=2**10,
         print(f' - Local Min: {min_spike:.4g}\n')
         
         ### plot volatility distribution
-        import matplotlib.pyplot as plt
-        plt.figure(figsize=(7, 4.5))
-        plt.hist(Z_cloud, bins=50, density=True, color='darkorange', alpha=0.5)
-        plt.axvline(baseline_z, color='black', linestyle='--', label=f'Solution ({baseline_z:.3g})')
-        plt.axvline(mean_shift, color='red', linestyle=':', label=f'Local Avg. ({mean_shift:.3g})')
-        
-        plt.title('Solution Volatility')
-        plt.xlabel('Objective Value')
-        plt.ylabel('Density')
-        plt.legend()
-        plt.tight_layout()
-        plt.show()
+        try:
+            import matplotlib.pyplot as plt
+            plt.figure(figsize=(7, 4.5))
+            plt.hist(Z_cloud, bins=50, density=True, color='darkorange', alpha=0.5)
+            plt.axvline(baseline_z, color='black', linestyle='--', label=f'Solution ({baseline_z:.3g})')
+            plt.axvline(mean_shift, color='red', linestyle=':', label=f'Local Avg. ({mean_shift:.3g})')
+            
+            plt.title('Solution Volatility')
+            plt.xlabel('Objective Value')
+            plt.ylabel('Density')
+            plt.legend()
+            plt.tight_layout()
+            plt.show()
+        except ImportError as e:
+            print(f'Plotting failed: {e}')
 
     ### output as a dataframe (formatted to pass into risk_analysis function)
     data_matrix = np.column_stack((cloud_samples, Z_cloud))
